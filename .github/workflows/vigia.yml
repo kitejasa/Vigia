@@ -1,20 +1,19 @@
-name: vigia
-on:
-  schedule: [{cron: "*/10 * * * *"}]
-  workflow_dispatch:
-    inputs:
-      prueba: {type: boolean, description: "Enviar notificación de prueba"}
-permissions: {contents: write}
-concurrency: vigia
-jobs:
-  revisar:
-    runs-on: ubuntu-latest
-    env: {NTFY_TOPIC: "${{ secrets.NTFY_TOPIC }}"}
-    steps:
-      - uses: actions/checkout@v4
-      - if: ${{ inputs.prueba }}
-        run: python3 vigia.py --prueba
-      - run: python3 test_vigia.py && python3 vigia.py
-      - run: |
-          git config user.name vigia && git config user.email vigia@users.noreply.github.com
-          git add docs/estado.json && git commit -m estado && git push
+{
+  "name": "vigia",
+  "on": {
+    "schedule": [{"cron": "*/10 * * * *"}],
+    "workflow_dispatch": {"inputs": {"prueba": {"type": "boolean", "description": "Enviar notificacion de prueba"}}}
+  },
+  "permissions": {"contents": "write"},
+  "concurrency": "vigia",
+  "jobs": {"revisar": {
+    "runs-on": "ubuntu-latest",
+    "env": {"NTFY_TOPIC": "${{ secrets.NTFY_TOPIC }}"},
+    "steps": [
+      {"uses": "actions/checkout@v4"},
+      {"if": "${{ inputs.prueba }}", "run": "python3 vigia.py --prueba"},
+      {"run": "python3 test_vigia.py && python3 vigia.py"},
+      {"run": "git config user.name vigia && git config user.email vigia@users.noreply.github.com && git add docs/estado.json && git commit -m estado && git push"}
+    ]
+  }}
+}
