@@ -1,0 +1,35 @@
+<!doctype html><html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vigía de granizo</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>:root{--f:#eef2f5;--t:#14222e;--c:#fff}@media(prefers-color-scheme:dark){:root{--f:#101a24;--t:#e6eef4;--c:#1b2a38}}
+body{margin:0;padding:16px;background:var(--f);color:var(--t);font:16px/1.45 system-ui;max-width:640px;margin:auto}
+h1{font-size:1.4rem}article{background:var(--c);border-left:8px solid #7b8b99;padding:10px 12px;margin:10px 0}
+.alerta{border-color:#c4372b}#mapa{height:300px}a{color:inherit}</style>
+<h1>Vigía de granizo, Córdoba</h1><p id="act">Cargando…</p><div id="lugares"></div><div id="mapa"></div>
+<h2>Avisos vigentes</h2><div id="avisos"></div><h2>Reportes observados</h2><div id="rep"></div>
+<p>Detección por radar: sin datos (no está integrada). <a href="https://www.smn.gob.ar/radar">Ver radar del SMN</a>.
+Que no haya avisos no significa que no haya riesgo.</p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script><script>
+const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const hora=s=>s?new Date(s).toLocaleString('es-AR'):'sin dato';
+function dist(la,lo,p){const q=p.map(([a,b])=>[(b-lo)*111.32*Math.cos(la*Math.PI/180),(a-la)*111.32]);let d=false,m=1e9;
+q.forEach(([x,y],i)=>{const[u,w]=q[(i+1)%q.length];if((y>0)!=(w>0)&&x-y*(u-x)/(w-y)>0)d=!d;
+const X=u-x,Y=w-y,t=Math.max(0,Math.min(1,-(x*X+y*Y)/(X*X+Y*Y||1)));m=Math.min(m,Math.hypot(x+t*X,y+t*Y))});return d?0:m}
+const j=f=>fetch(f+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()});
+let mapa;
+async function ver(){try{
+const[e,L_,R]=await Promise.all(['estado.json','lugares.json','reportes.json'].map(j));
+const viejo=Date.now()-new Date(e.generado)>30*60e3, falla=Object.values(e.fuentes).some(f=>!f.ok);
+const vig=e.vigentes.filter(a=>!a.expires||new Date(a.expires)>new Date());
+$('act').textContent=(viejo?'DATOS DESACTUALIZADOS. ':'')+'Última consulta: '+hora(e.generado)+'. '+Object.entries(e.fuentes).map(([n,f])=>n+': '+(f.ok?'responde':'con fallas')).join('; ');
+$('lugares').innerHTML=L_.map(l=>{const s=vig.filter(a=>a.tipo_msg!='Cancel'&&a.poligonos.some(p=>dist(l.lat,l.lon,p)<=l.radio_km));
+const t=viejo?'Datos desactualizados':s.length?(s.some(a=>/granizo/i.test(a.event+a.headline+a.description))?'Hay aviso que menciona granizo':'Aviso de tormenta, sin mención de granizo'):falla?'Sin datos suficientes':'Sin avisos en las fuentes consultadas';
+return `<article class="${s.length?'alerta':''}"><b>${esc(l.nombre)}</b> (${l.radio_km} km)<br>${t}</article>`}).join('');
+$('avisos').innerHTML=vig.map(a=>`<article><b>${esc(a.headline||a.event)}</b><br>${esc(a.fuente)}. Severidad informada: ${esc(a.severity)}<br>Emitido ${hora(a.emitido)}, vence ${hora(a.expires)}<br>${esc(a.description)}<br><a href="${esc(a.url)}">Fuente oficial</a></article>`).join('')||'<p>Ninguno en la última consulta.</p>';
+$('rep').innerHTML=R.map(r=>`<article>${esc(r.lugar)}, ${hora(r.hora)}. Verificación: ${esc(r.verificacion)}</article>`).join('')||'<p>Sin reportes cargados.</p>';
+if(window.L){if(!mapa){mapa=L.map('mapa').setView([-31.55,-64.4],9);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(mapa)}
+mapa.eachLayer(c=>{if(c instanceof L.Path)mapa.removeLayer(c)});
+L_.forEach(l=>L.circle([l.lat,l.lon],{radius:l.radio_km*1000,weight:1}).bindTooltip(esc(l.nombre)).addTo(mapa));
+vig.forEach(a=>a.poligonos.forEach(p=>L.polygon(p,{color:'#c4372b'}).addTo(mapa)))}
+}catch(x){$('act').textContent='Sin datos suficientes: no se pudo leer el estado.'}}
+ver();setInterval(ver,120000);
+</script></html>
